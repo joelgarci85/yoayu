@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yoayu - Sistema de Gestión Cooperativa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'yoayu-green': '#006847',
+                        'yoayu-dark': '#004d35',
+                        'yoayu-light': '#e6f0ed',
+                        'apex-header': '#f2f2f2',
+                        'apex-border': '#dce1e5',
+                    },
+                    fontFamily: { sans: ['Segoe UI', 'Inter', 'system-ui', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f0f2f5; font-family: 'Segoe UI', 'Inter', sans-serif; color: #1f2937; }
+        .sidebar { background-color: #006847; background-image: linear-gradient(180deg, #006847 0%, #004d35 100%); }
+        .nav-item { border-radius: 4px; color: rgba(255,255,255,0.9); }
+        .nav-item:hover { background-color: rgba(255,255,255,0.1); color: white; }
+        .nav-item.active-link { background-color: rgba(255,255,255,0.2); border-left: 4px solid #FFC300; font-weight: 600; }
+        .card { background: white; border: 1px solid #dce1e5; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .card-header { background-color: transparent; border-bottom: 1px solid #dce1e5; padding: 12px 16px; font-weight: 600; color: #333; font-size: 1rem; }
+        input, select, textarea { border: 1px solid #dfdfdf; border-radius: 2px; font-size: 0.875rem; height: 2.5rem; padding: 0.25rem 0.5rem; transition: all 0.2s; }
+        input:focus, select:focus { border-color: #006847; outline: none; ring: 1px #006847; }
+        label { color: #555; font-weight: 600; font-size: 0.75rem; margin-bottom: 0.25rem; display: block; }
+        .view-content:not(.active) { display: none; }
+        .hidden-section { display: none; }
+        .modal-backdrop { background-color: rgba(0, 0, 0, 0.5); z-index: 50; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="flex h-screen overflow-hidden">
+    <!-- Sidebar -->
+    <div class="sidebar w-64 flex-shrink-0 flex flex-col justify-between hidden md:flex shadow-xl z-20">
+        <div class="p-4">
+            <div class="flex items-center justify-center mb-8 p-2 bg-white/10 rounded">
+                <img src="image_0c3875.png" alt="Yoayu Logo" class="h-12 w-auto object-contain">
+            </div>
+            <nav class="space-y-1 text-sm overflow-y-auto max-h-[calc(100vh-200px)]">
+                <a href="#" class="nav-item flex items-center px-3 py-3 active-link" data-view="dashboard" onclick="switchView('dashboard')">
+                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg> Dashboard
+                </a>
+                <div class="pt-4 pb-1 pl-3 text-xs uppercase text-green-200/60 font-bold tracking-wider">Operaciones</div>
+                <a href="#" class="nav-item flex items-center px-3 py-3" onclick="switchView('apertura')">Apertura de Caja</a>
+                <a href="#" class="nav-item flex items-center px-3 py-3" onclick="switchView('caja')">Movimientos (Caja)</a>
+                <a href="#" class="nav-item flex items-center px-3 py-3" onclick="switchView('cierre')">Arqueo y Cierre</a>
+                <div class="pt-4 pb-1 pl-3 text-xs uppercase text-green-200/60 font-bold tracking-wider">Consultas</div>
+                <a href="#" class="nav-item flex items-center px-3 py-3" onclick="switchView('reportes')">Reportes y Resumen</a>
+                <div class="pt-4 pb-1 pl-3 text-xs uppercase text-yellow-300/80 font-bold tracking-wider border-t border-white/10 mt-2">Tesorería</div>
+                <a href="#" class="nav-item flex items-center px-3 py-3" onclick="switchView('tesoreria')">Monitor de Cajas</a>
+            </nav>
+        </div>
+        <div class="p-4 bg-yoayu-dark/30 border-t border-yoayu-dark/50">
+            <div class="flex items-center">
+                <div class="w-2 h-2 rounded-full bg-red-400 mr-2" id="status-indicator"></div>
+                <span id="status-text" class="text-xs text-red-100">Caja Cerrada</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="bg-white shadow-sm h-14 flex items-center justify-between px-6 z-10">
+            <h2 id="page-title" class="text-lg font-bold text-gray-700">Panel Principal</h2>
+            <div class="flex items-center space-x-4">
+                <div class="text-right leading-tight">
+                    <p class="text-xs font-bold text-gray-600" id="header-date">--</p>
+                    <p class="text-[10px] text-gray-400">Usuario: Juan Perez</p>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-6 space-y-6 bg-[#f2f2f2]">
+            
+            <!-- DASHBOARD -->
+            <section id="dashboard-view" class="view-content active space-y-6">
+                <div class="card p-6 border-l-4 border-l-red-500 flex justify-between items-center" id="dash-card">
+                    <div>
+                        <h4 class="text-lg text-gray-600">Bienvenido, <span class="font-bold">Juan Perez</span></h4>
+                        <h3 class="text-base font-bold flex items-center mt-1">Estado: <span id="dash-status" class="ml-2 text-red-500">CERRADA</span></h3>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs font-semibold text-gray-500 uppercase">Saldo Estimado</p>
+                        <p class="text-2xl font-bold text-yoayu-green" id="dash-saldo">0 Gs.</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div onclick="switchView('caja')" class="card p-6 cursor-pointer hover:bg-gray-50 transition-colors flex flex-col items-center">
+                        <div class="bg-green-100 p-4 rounded-full mb-3 text-yoayu-green"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg></div>
+                        <span class="font-bold text-gray-700">Registrar Cobros</span>
+                    </div>
+                    <div onclick="switchView('reportes')" class="card p-6 cursor-pointer hover:bg-gray-50 flex flex-col items-center">
+                        <div class="bg-blue-100 p-4 rounded-full mb-3 text-blue-600"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg></div>
+                        <span class="font-bold text-gray-700">Ver Reportes</span>
+                    </div>
+                    <div onclick="switchView('tesoreria')" class="card p-6 cursor-pointer hover:bg-gray-50 flex flex-col items-center">
+                        <div class="bg-yellow-100 p-4 rounded-full mb-3 text-yellow-600"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg></div>
+                        <span class="font-bold text-gray-700">Monitor Tesorería</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CAJA MOVIMIENTOS -->
+            <section id="caja-view" class="view-content space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Busqueda -->
+                    <div class="md:col-span-1 card p-4 space-y-4">
+                        <div class="card-header px-0 pb-2">1. Socio</div>
+                        <div>
+                            <label>Socio / C.I.</label>
+                            <div class="flex">
+                                <input type="text" id="member-search" placeholder="1001" class="w-full border-r-0 rounded-r-none">
+                                <button onclick="searchMember()" class="bg-yoayu-green text-white px-4 rounded-r">Buscar</button>
+                            </div>
+                        </div>
+                        <div id="member-box" class="hidden p-3 bg-gray-50 border rounded text-sm">
+                            <p class="font-bold text-gray-800" id="m-name">--</p>
+                            <p class="text-gray-500" id="m-id">--</p>
+                        </div>
+                    </div>
+                    <!-- Saldos -->
+                    <div class="md:col-span-2 card p-4">
+                        <div class="card-header px-0 pb-2">2. Resumen Saldos</div>
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 text-center mt-2">
+                            <div class="p-2 border rounded"><p class="text-[10px] text-gray-400">Ahorro</p><p id="s-ahorro" class="font-bold">0 Gs.</p></div>
+                            <div class="p-2 border rounded"><p class="text-[10px] text-gray-400">Aporte</p><p id="s-aporte" class="font-bold">0 Gs.</p></div>
+                            <div class="p-2 border rounded bg-red-50 border-red-200"><p class="text-[10px] text-red-400">Vencido</p><p id="s-vencido" class="font-bold text-red-600">0 Gs.</p></div>
+                            <div class="p-2 border rounded"><p class="text-[10px] text-gray-400">Tarjeta</p><p id="s-tarjeta" class="font-bold">0 Gs.</p></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Obligaciones -->
+                <div class="card p-4">
+                    <div class="card-header px-0 flex justify-between items-center mb-4">
+                        <span>3. Obligaciones Pendientes</span>
+                        <div class="flex space-x-2">
+                            <button class="px-3 py-1 text-xs border rounded bg-yoayu-green text-white font-bold" data-tab="aportes" onclick="setActiveTab(this)">Aportes</button>
+                            <button class="px-3 py-1 text-xs border rounded bg-white text-gray-500" data-tab="creditos" onclick="setActiveTab(this)">Créditos</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-50 text-[10px] uppercase text-gray-400 border-b">
+                                <tr><th class="p-2 text-left">Pagar</th><th class="p-2 text-left">Concepto</th><th class="p-2 text-right">Monto</th><th class="p-2 text-right text-red-500">Mora</th><th class="p-2 text-right">Total</th></tr>
+                            </thead>
+                            <tbody id="oblig-table" class="divide-y">
+                                <tr><td colspan="5" class="p-8 text-center text-gray-400 italic">Busque un socio para cargar datos...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Pago Multilínea -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 card p-4 space-y-4">
+                        <div class="flex justify-between items-center">
+                            <h4 class="font-bold text-gray-700">4. Formas de Pago</h4>
+                            <button onclick="addPaymentLine()" id="btn-add-p" class="text-xs bg-yoayu-green text-white px-3 py-1 rounded" disabled>+ Agregar Medio</button>
+                        </div>
+                        <div id="payment-container" class="space-y-3"></div>
+                        <div class="p-4 bg-green-50 rounded border-2 border-green-100 flex justify-between font-bold text-yoayu-green">
+                            <span>TOTAL RECIBIDO: <span id="p-recibido">0 Gs.</span></span>
+                            <span>VUELTO: <span id="p-vuelto">0 Gs.</span></span>
+                        </div>
+                    </div>
+                    <div class="card p-4 flex flex-col justify-between bg-yoayu-light/20">
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase font-bold">Total a Cobrar</p>
+                            <p class="text-3xl font-black text-yoayu-green" id="p-total-cobrar">0 Gs.</p>
+                        </div>
+                        <button onclick="confirmPayment()" id="btn-confirm" class="w-full bg-yoayu-green text-white font-bold py-4 rounded shadow-lg disabled:opacity-50" disabled>CONFIRMAR COBRO</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- REPORTES -->
+            <section id="reportes-view" class="view-content space-y-6">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="card p-4 border-l-4 border-green-500"><p class="text-xs text-gray-400 font-bold">EFECTIVO</p><p id="rep-efectivo" class="text-xl font-bold">0 Gs.</p></div>
+                    <div class="card p-4 border-l-4 border-blue-500"><p class="text-xs text-gray-400 font-bold">CHEQUES</p><p id="rep-cheque" class="text-xl font-bold">0 Gs.</p></div>
+                    <div class="card p-4 border-l-4 border-indigo-500"><p class="text-xs text-gray-400 font-bold">TRANSFERENCIAS</p><p id="rep-transf" class="text-xl font-bold">0 Gs.</p></div>
+                    <div class="card p-4 border-l-4 border-purple-500"><p class="text-xs text-gray-400 font-bold">TARJETAS</p><p id="rep-tarjeta" class="text-xl font-bold">0 Gs.</p></div>
+                </div>
+                <div class="card overflow-hidden">
+                    <div class="card-header bg-gray-50 flex justify-between"><span>Historial de Movimientos Detallado</span><button onclick="loadReports()" class="text-xs text-blue-600">Actualizar</button></div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-white border-b text-[10px] text-gray-400 font-bold uppercase">
+                                <tr><th class="p-3 text-left">Fecha / Socio</th><th class="p-3 text-left">Medio</th><th class="p-3 text-left">Detalle Conceptos</th><th class="p-3 text-right">Monto</th></tr>
+                            </thead>
+                            <tbody id="report-table" class="divide-y bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MONITOR TESORERIA -->
+            <section id="tesoreria-view" class="view-content">
+                <div class="card p-4">
+                    <div class="card-header px-0 mb-4">Monitor de Terminales Activas</div>
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 border-b"><tr><th class="p-3 text-left">Terminal</th><th class="p-3 text-left">Cajero</th><th class="p-3 text-center">Estado</th><th class="p-3 text-right">Saldo Actual</th></tr></thead>
+                        <tbody class="divide-y">
+                            <tr><td class="p-3 font-bold">Caja 001</td><td class="p-3">Juan Perez</td><td class="p-3 text-center"><span class="bg-green-100 text-green-700 px-2 py-1 rounded text-[10px] font-bold">ABIERTA</span></td><td class="p-3 text-right font-bold text-yoayu-green" id="tes-saldo-001">0 Gs.</td></tr>
+                            <tr><td class="p-3 font-bold">Caja 002</td><td class="p-3">Maria Lopez</td><td class="p-3 text-center"><span class="bg-red-100 text-red-700 px-2 py-1 rounded text-[10px] font-bold">CERRADA</span></td><td class="p-3 text-right font-bold text-gray-400">0 Gs.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<!-- Modal Recibo -->
+<div id="modal-recibo" class="fixed inset-0 hidden modal-backdrop flex items-center justify-center z-50">
+    <div class="bg-white p-8 rounded-lg shadow-2xl w-full max-w-md">
+        <div class="text-center mb-6">
+            <div class="w-16 h-16 bg-green-100 text-yoayu-green rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+            </div>
+            <h3 class="text-2xl font-black text-gray-800 uppercase tracking-tight">Cobro Exitoso</h3>
+            <p class="text-sm text-gray-500 italic">Comprobante N° REC-<span id="rec-num">000</span></p>
+        </div>
+        <div class="bg-gray-50 p-4 rounded border text-sm space-y-2 mb-6">
+            <div class="flex justify-between border-b pb-2"><span>Total Cobrado:</span><span class="font-bold" id="rec-total">0 Gs.</span></div>
+            <div class="text-[10px] text-gray-400 uppercase font-bold pt-2">Detalle de conceptos:</div>
+            <ul id="rec-conceptos" class="text-xs list-disc pl-4 text-gray-600"></ul>
+        </div>
+        <div class="flex flex-col gap-2">
+            <button onclick="window.print()" class="w-full bg-yoayu-green text-white font-bold py-3 rounded">IMPRIMIR RECIBO</button>
+            <button onclick="closeModal()" class="w-full bg-gray-100 text-gray-600 py-2 rounded">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- DATOS Y CONFIG ---
+    const BANCOS = ["BANCO ITAÚ", "BANCO ATLAS", "BANCO CONTINENTAL", "BANCO NACIONAL DE FOMENTO", "SUDAMERIS", "UENO BANK"];
+    const MOCK_MEMBER = { id: '1001', name: 'Juan Pérez García', ahorro: 12500000, aporte: 6500000, vencido: 97000, tarjeta: 1800000 };
+    const MOCK_OBLIGS = {
+        aportes: [
+            { id: 1, concept: 'Aporte Ordinario Nov.', monto: 50000, mora: 5000, total: 55000 },
+            { id: 2, concept: 'Solidaridad Nov.', monto: 15000, mora: 1500, total: 16500 }
+        ],
+        creditos: [
+            { id: 3, concept: 'Préstamo Personal - Cuota 18/24', monto: 550000, mora: 75000, total: 625000 },
+            { id: 4, concept: 'T. de Crédito - Pago Mínimo', monto: 150000, mora: 22000, total: 172000 }
+        ]
+    };
+
+    let appState = { 
+        cajaAbierta: false, 
+        totalCobrar: 0, 
+        pagos: [], 
+        transacciones: [],
+        resumenMedios: { Efectivo: 0, Cheque: 0, Transferencia: 0, Tarjeta: 0 }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('header-date').textContent = new Date().toLocaleDateString('es-PY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        switchView('dashboard');
+    });
+
+    // --- NAVEGACIÓN ---
+    function switchView(view) {
+        document.querySelectorAll('.view-content').forEach(v => v.classList.remove('active'));
+        document.getElementById(view + '-view').classList.add('active');
+        document.getElementById('page-title').textContent = {
+            dashboard: 'Panel Principal',
+            apertura: 'Apertura de Caja',
+            caja: 'Movimientos (Caja)',
+            cierre: 'Arqueo y Cierre',
+            reportes: 'Reportes y Resumen',
+            tesoreria: 'Monitor de Tesorería'
+        }[view];
+        updateGlobalUI();
+    }
+
+    // --- LÓGICA COBRO ---
+    function searchMember() {
+        const id = document.getElementById('member-search').value;
+        if(id === '1001') {
+            document.getElementById('member-box').classList.remove('hidden');
+            document.getElementById('m-name').textContent = MOCK_MEMBER.name;
+            document.getElementById('m-id').textContent = "Socio N°: " + MOCK_MEMBER.id;
+            document.getElementById('s-ahorro').textContent = MOCK_MEMBER.ahorro.toLocaleString() + " Gs.";
+            document.getElementById('s-aporte').textContent = MOCK_MEMBER.aporte.toLocaleString() + " Gs.";
+            document.getElementById('s-vencido').textContent = MOCK_MEMBER.vencido.toLocaleString() + " Gs.";
+            document.getElementById('s-tarjeta').textContent = MOCK_MEMBER.tarjeta.toLocaleString() + " Gs.";
+            loadObligs('aportes');
+        } else alert("Solo disponible socio 1001 para la demo.");
+    }
+
+    function loadObligs(type) {
+        const tbody = document.getElementById('oblig-table');
+        tbody.innerHTML = '';
+        MOCK_OBLIGS[type].forEach(ob => {
+            tbody.insertAdjacentHTML('beforeend', `
+                <tr class="hover:bg-gray-50">
+                    <td class="p-3"><input type="checkbox" onchange="toggleTotal(${ob.total}, '${ob.concept}', this)" class="w-5 h-5 accent-yoayu-green"></td>
+                    <td class="p-3 font-medium text-gray-700">${ob.concept}</td>
+                    <td class="p-3 text-right">${ob.monto.toLocaleString()}</td>
+                    <td class="p-3 text-right text-red-500 font-bold">${ob.mora.toLocaleString()}</td>
+                    <td class="p-3 text-right font-black text-gray-800">${ob.total.toLocaleString()}</td>
+                </tr>
+            `);
+        });
+    }
+
+    function toggleTotal(monto, concepto, cb) {
+        if(cb.checked) {
+            appState.totalCobrar += monto;
+            if(!appState.conceptosPagar) appState.conceptosPagar = [];
+            appState.conceptosPagar.push(concepto);
+        } else {
+            appState.totalCobrar -= monto;
+            appState.conceptosPagar = appState.conceptosPagar.filter(c => c !== concepto);
+        }
+        document.getElementById('p-total-cobrar').textContent = appState.totalCobrar.toLocaleString() + " Gs.";
+        document.getElementById('btn-add-p').disabled = appState.totalCobrar <= 0;
+        if(appState.totalCobrar > 0 && appState.pagos.length === 0) addPaymentLine();
+        calculateVuelto();
+    }
+
+    // --- MULTIPAGO ---
+    function addPaymentLine() {
+        const id = Date.now();
+        const container = document.getElementById('payment-container');
+        const div = document.createElement('div');
+        div.id = `line-${id}`;
+        div.className = "p-3 border rounded bg-white shadow-sm border-l-4 border-l-yoayu-green space-y-3";
+        div.innerHTML = `
+            <div class="flex items-center gap-3">
+                <div class="flex-1">
+                    <label>Medio</label>
+                    <select class="w-full" id="select-${id}" onchange="updateLineDetails(${id})">
+                        <option value="Efectivo">Efectivo</option>
+                        <option value="Cheque">Cheque</option>
+                        <option value="Transferencia">Transferencia</option>
+                        <option value="Tarjeta">Tarjeta</option>
+                    </select>
+                </div>
+                <div class="w-36">
+                    <label>Importe</label>
+                    <input type="number" class="w-full font-bold text-right" placeholder="0" id="input-${id}" oninput="calculateVuelto()">
+                </div>
+                <button onclick="removeLine(${id})" class="mt-4 text-red-400 hover:text-red-600 px-2">X</button>
+            </div>
+            <div id="details-${id}" class="grid grid-cols-2 gap-3 hidden border-t pt-3 bg-gray-50/50 p-2 rounded"></div>
+        `;
+        container.appendChild(div);
+        appState.pagos.push(id);
+    }
+
+    function updateLineDetails(id) {
+        const medio = document.getElementById(`select-${id}`).value;
+        const details = document.getElementById(`details-${id}`);
+        details.innerHTML = '';
+        if(medio === 'Efectivo') { details.classList.add('hidden'); return; }
+        
+        details.classList.remove('hidden');
+        if(medio === 'Cheque') {
+            details.innerHTML = `
+                <div><label>Tipo</label><select id="ch-tipo-${id}" onchange="toggleDiferido(${id})"><option>A la Vista</option><option>Diferido</option></select></div>
+                <div><label>Banco</label><select>${BANCOS.map(b => `<option>${b}</option>`).join('')}</select></div>
+                <div><label>N° Cheque</label><input type="text" class="w-full"></div>
+                <div><label>Titular</label><input type="text" class="w-full"></div>
+                <div><label>Emisión</label><input type="date" value="${new Date().toISOString().split('T')[0]}" class="w-full"></div>
+                <div id="div-dif-${id}" class="hidden"><label>Cobro (Diferido)</label><input type="date" class="w-full bg-blue-50"></div>
+            `;
+        } else if(medio === 'Transferencia') {
+            details.innerHTML = `
+                <div><label>Entidad Financiera</label><select>${BANCOS.map(b => `<option>${b}</option>`).join('')}</select></div>
+                <div><label>N° Transf.</label><input type="text" class="w-full"></div>
+                <div><label>Titular</label><input type="text" class="w-full"></div>
+                <div><label>Fecha</label><input type="date" value="${new Date().toISOString().split('T')[0]}" class="w-full"></div>
+            `;
+        } else if(medio === 'Tarjeta') {
+            details.innerHTML = `
+                <div><label>Denominación</label><select><option>Visa</option><option>Mastercard</option><option>Cabal</option><option>Panal</option></select></div>
+                <div><label>N° Tarjeta (Últ. 4)</label><input type="text" maxlength="4" class="w-full"></div>
+                <div class="col-span-2"><label>Titular</label><input type="text" class="w-full"></div>
+            `;
+        }
+    }
+
+    function toggleDiferido(id) {
+        const tipo = document.getElementById(`ch-tipo-${id}`).value;
+        document.getElementById(`div-dif-${id}`).classList.toggle('hidden', tipo !== 'Diferido');
+    }
+
+    function calculateVuelto() {
+        let totalRecibido = 0;
+        appState.pagos.forEach(id => {
+            const val = parseInt(document.getElementById(`input-${id}`).value) || 0;
+            totalRecibido += val;
+        });
+        document.getElementById('p-recibido').textContent = totalRecibido.toLocaleString() + " Gs.";
+        const vuelto = Math.max(0, totalRecibido - appState.totalCobrar);
+        document.getElementById('p-vuelto').textContent = vuelto.toLocaleString() + " Gs.";
+        document.getElementById('btn-confirm').disabled = (totalRecibido < appState.totalCobrar || appState.totalCobrar === 0);
+    }
+
+    function removeLine(id) {
+        document.getElementById(`line-${id}`).remove();
+        appState.pagos = appState.pagos.filter(i => i !== id);
+        calculateVuelto();
+    }
+
+    // --- PROCESAMIENTO FINAL ---
+    function confirmPayment() {
+        const recNum = Math.floor(Math.random() * 90000) + 10000;
+        const total = appState.totalCobrar;
+        
+        // Registrar en reportes
+        let mediosUsados = [];
+        appState.pagos.forEach(id => {
+            const medio = document.getElementById(`select-${id}`).value;
+            const monto = parseInt(document.getElementById(`input-${id}`).value) || 0;
+            appState.resumenMedios[medio] += monto;
+            mediosUsados.push(medio);
+        });
+
+        const tx = {
+            fecha: new Date().toLocaleString(),
+            socio: MOCK_MEMBER.name,
+            total: total,
+            medios: [...new Set(mediosUsados)].join(', '),
+            conceptos: [...appState.conceptosPagar]
+        };
+        appState.transacciones.unshift(tx);
+
+        // Mostrar Modal
+        document.getElementById('rec-num').textContent = recNum;
+        document.getElementById('rec-total').textContent = total.toLocaleString() + " Gs.";
+        const list = document.getElementById('rec-conceptos');
+        list.innerHTML = tx.conceptos.map(c => `<li>${c}</li>`).join('');
+        document.getElementById('modal-recibo').classList.remove('hidden');
+    }
+
+    function closeModal() {
+        document.getElementById('modal-recibo').classList.add('hidden');
+        switchView('dashboard');
+        // Reset state for next
+        appState.totalCobrar = 0;
+        appState.pagos = [];
+        appState.conceptosPagar = [];
+        document.getElementById('payment-container').innerHTML = '';
+        document.getElementById('oblig-table').innerHTML = '<tr><td colspan="5" class="p-8 text-center text-gray-400 italic">Busque un socio para cargar datos...</td></tr>';
+        document.getElementById('member-search').value = '';
+        document.getElementById('member-box').classList.add('hidden');
+    }
+
+    function loadReports() {
+        const tbody = document.getElementById('report-table');
+        tbody.innerHTML = '';
+        appState.transacciones.forEach(t => {
+            tbody.insertAdjacentHTML('beforeend', `
+                <tr class="border-b last:border-0 hover:bg-gray-50">
+                    <td class="p-3"><p class="font-bold text-gray-700">${t.fecha}</p><p class="text-[10px] text-gray-400 uppercase">${t.socio}</p></td>
+                    <td class="p-3 text-center"><span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-[10px] font-bold">${t.medios}</span></td>
+                    <td class="p-3"><ul class="text-[10px] text-gray-500 italic list-disc pl-4">${t.conceptos.map(c => `<li>${c}</li>`).join('')}</ul></td>
+                    <td class="p-3 text-right font-black text-yoayu-green">${t.total.toLocaleString()} Gs.</td>
+                </tr>
+            `);
+        });
+        document.getElementById('rep-efectivo').textContent = appState.resumenMedios.Efectivo.toLocaleString() + " Gs.";
+        document.getElementById('rep-cheque').textContent = appState.resumenMedios.Cheque.toLocaleString() + " Gs.";
+        document.getElementById('rep-transf').textContent = appState.resumenMedios.Transferencia.toLocaleString() + " Gs.";
+        document.getElementById('rep-tarjeta').textContent = appState.resumenMedios.Tarjeta.toLocaleString() + " Gs.";
+    }
+
+    function updateGlobalUI() {
+        if(appState.cajaAbierta) {
+            document.getElementById('dash-status').textContent = "ABIERTA";
+            document.getElementById('dash-status').classList.replace('text-red-500', 'text-yoayu-green');
+            document.getElementById('dash-card').classList.replace('border-l-red-500', 'border-l-yoayu-green');
+            document.getElementById('status-indicator').classList.replace('bg-red-400', 'bg-green-400');
+            document.getElementById('status-text').textContent = "Caja Abierta";
+        }
+    }
+
+    function realizarApertura() {
+        appState.cajaAbierta = true;
+        switchView('dashboard');
+    }
+
+    function setActiveTab(btn) {
+        document.querySelectorAll('[data-tab]').forEach(b => {
+            b.classList.replace('bg-yoayu-green', 'bg-white');
+            b.classList.replace('text-white', 'text-gray-500');
+        });
+        btn.classList.replace('bg-white', 'bg-yoayu-green');
+        btn.classList.replace('text-gray-500', 'text-white');
+        loadObligs(btn.dataset.tab);
+    }
+</script>
+</body>
+</html>
